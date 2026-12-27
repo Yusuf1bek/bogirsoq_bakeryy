@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Спецзаказ — Bo'g'irsoq</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #fff4e9;
+      --card: #ffffff;
+      --ink: #241b14;
+      --muted: #6e5c4d;
+      --accent: #b69365;
+      --accent-dark: #8c6b42;
+      --tg: #0088cc;
+      --tg-dark: #006fa6;
+      --line: #e4d3c1;
+      --ok: #137333;
+      --err: #c5221f;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 28px;
+    }
+
+    .wrap { max-width: 640px; margin: 0 auto; padding: 12px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .title { font-size: 18px; font-weight: 700; margin: 0 0 2px; }
+    .sub { font-size: 12px; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 500px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+    select, input[type="date"], input[type="time"], input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fffdfb;
+      color: var(--ink);
+    }
+    textarea { min-height: 68px; resize: vertical; }
+
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .seg-btn {
+      border: 1px solid var(--line);
+      background: #fffdfb;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active { background: var(--accent); color: #fff; border-color: var(--accent-dark); }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 1.6fr 84px 36px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent-dark);
+    }
+    button.tg { background: var(--tg); width: 100%; }
+    button.tg:hover { background: var(--tg-dark); }
+    button.sec { background: #6e5c4d; }
+    button.del { padding: 9px 0; background: #d93025; font-size: 14px; }
+    button:disabled { opacity: 0.6; cursor: default; }
+
+    .preview {
+      background: #faf6f0;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      margin-top: 6px;
+    }
+
+    .status {
+      font-size: 13px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      margin-bottom: 12px;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.ok { color: var(--ok); font-weight: 600; }
+    .status.err { color: var(--err); font-weight: 600; }
+
+    details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="title">Спецзаказ в группу цеха</div>
+      <div id="mgrBadge" class="sub">Отправка заказа напрямую в Telegram</div>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <form id="orderForm" class="card">
+      <div class="grid-2">
+        <div>
+          <label for="branch">Филиал</label>
+          <select id="branch" required>
+            <option value="Labzak">Labzak</option>
+            <option value="Sebzor">Sebzor</option>
+            <option value="Lokomotiv">Lokomotiv</option>
+            <option value="C5">C5</option>
+          </select>
+        </div>
+        <div>
+          <label for="managerName">Менеджер</label>
+          <input id="managerName" type="text" placeholder="Имя менеджера" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="deliveryDate">Дата</label>
+          <input id="deliveryDate" type="date" required>
+        </div>
+        <div>
+          <label for="deliveryTime">Время</label>
+          <input id="deliveryTime" type="time" value="12:00" required>
+        </div>
+      </div>
+
+      <label>Тип отправки</label>
+      <div class="seg" id="fulfillmentSeg">
+        <button type="button" class="seg-btn active" data-val="Самовывоз">Самовывоз</button>
+        <button type="button" class="seg-btn" data-val="Доставка">Доставка</button>
+      </div>
+
+      <div id="addressBox" style="display:none;">
+        <label for="address">Адрес доставки</label>
+        <input id="address" type="text" placeholder="Улица, дом, ориентир">
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="paymentType">Оплата</label>
+          <select id="paymentType">
+            <option value="Наличные">Наличные</option>
+            <option value="Карта / Перевод">Карта / Перевод</option>
+            <option value="Оплачено (предоплата)">Оплачено (предоплата)</option>
+            <option value="По счёту">По счёту</option>
+          </select>
+        </div>
+        <div>
+          <label for="clientPhone">Клиент / телефон</label>
+          <input id="clientPhone" type="text" placeholder="Имя и номер">
+        </div>
+      </div>
+
+      <label>Позиции заказа</label>
+      <div id="itemsContainer"></div>
+      <button type="button" id="addItemBtn" class="sec" style="margin-bottom:8px;">+ Добавить позицию</button>
+
+      <label for="comment">Комментарий для цеха</label>
+      <textarea id="comment" placeholder="Упаковка, нарезка, пожелания..."></textarea>
+
+      <label>Текст, который уйдёт в группу</label>
+      <div id="preview" class="preview"></div>
+
+      <div style="margin-top:12px;">
+        <button type="submit" id="submitBtn" class="tg">Отправить в группу Telegram</button>
+      </div>
+    </form>
+
+    <div class="card">
+      <details>
+        <summary>URL веб-приложения Apps Script (настройка)</summary>
+        <label for="apiUrl">URL (.../exec)</label>
+        <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+        <button type="button" id="saveCfgBtn" class="sec">Сохранить</button>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Можно сразу вставить сюда ваш URL .../exec, чтобы менеджерам не вводить его вручную
+      const DEFAULT_API_URL = "";
+
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (u) {
+          document.getElementById("managerName").value = [u.first_name, u.last_name].filter(Boolean).join(" ");
+          document.getElementById("mgrBadge").textContent = "Менеджер: " + u.first_name + " · ID " + u.id;
+        }
+      }
+
+      const KEY_URL = "bg_special_only_tg_url";
+      const apiUrlEl = document.getElementById("apiUrl");
+      apiUrlEl.value = localStorage.getItem(KEY_URL) || DEFAULT_API_URL;
+
+      const dateEl = document.getElementById("deliveryDate");
+      const defaultDate = new Date();
+      defaultDate.setDate(defaultDate.getDate() + 2);
+      dateEl.value = [
+        defaultDate.getFullYear(),
+        String(defaultDate.getMonth() + 1).padStart(2, "0"),
+        String(defaultDate.getDate()).padStart(2, "0")
+      ].join("-");
+
+      let fulfillment = "Самовывоз";
+      const itemsContainer = document.getElementById("itemsContainer");
+      const previewEl = document.getElementById("preview");
+      const statusEl = document.getElementById("status");
+
+      function showStatus(msg, type) {
+        statusEl.textContent = msg;
+        statusEl.className = "status show " + (type || "");
+      }
+
+      function addItemRow(name = "", qty = 100) {
+        const row = document.createElement("div");
+        row.className = "item-row";
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.className = "item-name";
+        nameInput.placeholder = "Название позиции";
+        nameInput.value = name;
+        nameInput.required = true;
+
+        const quantityInput = document.createElement("input");
+        quantityInput.type = "number";
+        quantityInput.className = "item-qty";
+        quantityInput.min = "1";
+        quantityInput.step = "1";
+        quantityInput.value = String(qty);
+        quantityInput.required = true;
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "del";
+        deleteButton.title = "Удалить";
+        deleteButton.textContent = "×";
+
+        row.append(nameInput, quantityInput, deleteButton);
+        deleteButton.addEventListener("click", () => { row.remove(); updatePreview(); });
+        row.querySelectorAll("input").forEach(inp => inp.addEventListener("input", updatePreview));
+        itemsContainer.appendChild(row);
+        updatePreview();
+      }
+
+      function collectOrder() {
+        const items = Array.from(itemsContainer.querySelectorAll(".item-row")).map(r => ({
+          name: r.querySelector(".item-name").value.trim(),
+          qty: Number(r.querySelector(".item-qty").value || 0)
+        })).filter(x => x.name && x.qty > 0);
+
+        return {
+          branch: document.getElementById("branch").value,
+          manager: document.getElementById("managerName").value.trim(),
+          deliveryDate: dateEl.value,
+          deliveryTime: document.getElementById("deliveryTime").value,
+          fulfillment,
+          address: document.getElementById("address").value.trim(),
+          paymentType: document.getElementById("paymentType").value,
+          clientPhone: document.getElementById("clientPhone").value.trim(),
+          comment: document.getElementById("comment").value.trim(),
+          items
+        };
+      }
+
+      function formatMessage(o) {
+        const lines = [
+          "🔥 СПЕЦЗАКАЗ",
+          "Филиал: " + o.branch,
+          "Менеджер: " + (o.manager || "—"),
+          "Дата / время: " + (o.deliveryDate || "—") + " в " + (o.deliveryTime || "—"),
+          "Тип: " + o.fulfillment + (o.fulfillment === "Доставка" && o.address ? " (" + o.address + ")" : ""),
+          "Оплата: " + o.paymentType,
+          o.clientPhone ? "Клиент: " + o.clientPhone : "",
+          "",
+          "Позиции:"
+        ].filter(Boolean);
+
+        if (!o.items.length) lines.push("• —");
+        else o.items.forEach((it, i) => lines.push((i + 1) + ". " + it.name + " — " + it.qty + " шт."));
+        if (o.comment) lines.push("", "Комментарий: " + o.comment);
+        return lines.join("\n");
+      }
+
+      function updatePreview() { previewEl.textContent = formatMessage(collectOrder()); }
+
+      document.querySelectorAll("#fulfillmentSeg .seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#fulfillmentSeg .seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          fulfillment = btn.dataset.val;
+          document.getElementById("addressBox").style.display = fulfillment === "Доставка" ? "block" : "none";
+          updatePreview();
+        });
+      });
+
+      document.getElementById("addItemBtn").addEventListener("click", () => addItemRow("", 10));
+      document.getElementById("saveCfgBtn").addEventListener("click", () => {
+        localStorage.setItem(KEY_URL, apiUrlEl.value.trim());
+        showStatus("URL сохранён.", "ok");
+      });
+
+      ["branch", "managerName", "deliveryDate", "deliveryTime", "address", "paymentType", "clientPhone", "comment"].forEach(id => {
+        document.getElementById(id).addEventListener("input", updatePreview);
+        document.getElementById(id).addEventListener("change", updatePreview);
+      });
+
+      document.getElementById("orderForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const order = collectOrder();
+        if (!order.items.length) {
+          showStatus("Добавьте хотя бы одну позицию.", "err");
+          return;
+        }
+
+        const url = apiUrlEl.value.trim();
+        if (!url) {
+          showStatus("Укажите URL Apps Script (.../exec) в настройках внизу.", "err");
+          return;
+        }
+
+        const btn = document.getElementById("submitBtn");
+        btn.disabled = true;
+        showStatus("Отправка в группу Telegram...");
+
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "special_order", text: formatMessage(order) })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            showStatus("Спецзаказ отправлен в группу Telegram!", "ok");
+          } else {
+            showStatus("Ошибка: " + (data && data.error ? data.error : "не удалось отправить"), "err");
+          }
+        } catch (err) {
+          showStatus("Ошибка сети: " + (err && err.message ? err.message : err), "err");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      addItemRow("Булочка с сосиской", 100);
+    })();
+  </script>
+</body>
+</html>
